@@ -78,7 +78,7 @@ object StoryCardGenerator {
         canvas.drawRoundRect(verdictCard, 44f, 44f, borderPaint)
 
         canvas.drawText("AIRA VERDICT", 140f, 1410f, subPaint)
-        drawWrappedText(canvas, ""${state.ai.asliMatlab}"", 140f, 1490f, 780f, bodyPaint)
+        drawWrappedText(canvas, "\"${state.ai.asliMatlab}\"", 140f, 1490f, 780f, bodyPaint)
 
         canvas.drawText("Scanned live with AIRA • 100% On-Device", 90f, 1800f, subPaint)
 
