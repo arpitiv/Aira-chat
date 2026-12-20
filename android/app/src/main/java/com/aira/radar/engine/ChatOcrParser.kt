@@ -15,11 +15,13 @@ object ChatOcrParser {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
 
-    private val timeRegex = Regex("\\b(\\d{1,2}):(\\d{2})\\s*(am|pm|AM|PM)?\\b")
+    private val timeRegex = Regex("\b(\d{1,2}):(\d{2})\s*(am|pm|AM|PM)?\b")
 
     private val noiseWords = setOf(
         "message", "type a message", "send", "today", "yesterday",
-        "online", "last seen", "typing...", "message...", "camera"
+        "online", "last seen", "typing...", "message...", "camera",
+        "follow", "following", "suggested for you", "original audio",
+        "view profile", "watch again", "seen", "delivered", "active now"
     )
 
     data class ParseResult(
@@ -32,12 +34,13 @@ object ChatOcrParser {
         val width = bitmap.width.coerceAtLeast(1)
         val height = bitmap.height.coerceAtLeast(1)
         val headerCutoffY = (height * 0.13f).toInt()
-        val footerCutoffY = (height * 0.84f).toInt()
+        val footerCutoffY = (height * 0.85f).toInt()
 
         recognizer.process(image)
             .addOnSuccessListener { visionText ->
                 var headerName = "Live Chat"
                 val parsed = mutableListOf<ChatBubble>()
+                var sawReelCard = false
 
                 val sortedBlocks = visionText.textBlocks.sortedBy { it.boundingBox?.top ?: 0 }
                 for (block in sortedBlocks) {
@@ -45,7 +48,6 @@ object ChatOcrParser {
                     val raw = block.text.trim()
                     if (raw.isBlank()) continue
 
-                    // Top bar contact name heuristic
                     if (box.top < headerCutoffY && box.left > width * 0.12f && box.right < width * 0.78f) {
                         val firstLine = raw.lines().firstOrNull()?.trim().orEmpty()
                         if (firstLine.length in 2..28 && !firstLine.lowercase().contains("online") && !timeRegex.matches(firstLine)) {
@@ -54,19 +56,33 @@ object ChatOcrParser {
                         continue
                     }
 
-                    // Ignore bottom input bar / keyboard area
                     if (box.bottom > footerCutoffY) continue
 
                     val lower = raw.lowercase()
                     if (lower in noiseWords) continue
 
-                    // Extract embedded timestamp if present
+                    // Filter Instagram/Snap Reel thumbnail overlays (hashtags, huge promo headlines, watermark handles)
+                    val hashCount = raw.count { it == '#' }
+                    val isReelNoise = hashCount >= 2 ||
+                        lower.contains("comment karo") ||
+                        lower.contains("web series") ||
+                        lower.contains("follow for") ||
+                        (box.height() > height * 0.18f && raw.lines().size >= 5)
+                    if (isReelNoise) {
+                        if (!sawReelCard) {
+                            sawReelCard = true
+                            val centerX = (box.left + box.right) / 2f
+                            val side = if (centerX >= width * 0.52f) BubbleSide.YOU else BubbleSide.THEM
+                            parsed.add(ChatBubble(side = side, text = "[Shared a Reel]"))
+                        }
+                        continue
+                    }
+
                     val timeMatch = timeRegex.find(raw)
                     val minutesOfDay = timeMatch?.let { parseMinutes(it) }
                     val cleanText = raw.replace(timeRegex, "").trim()
                     if (cleanText.isBlank()) continue
 
-                    // Classify Left (THEM) vs Right (YOU) by horizontal center
                     val centerX = (box.left + box.right) / 2f
                     val side = if (centerX >= width * 0.52f) BubbleSide.YOU else BubbleSide.THEM
 

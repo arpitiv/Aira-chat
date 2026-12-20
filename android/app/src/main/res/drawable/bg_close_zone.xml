@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
-    <solid android:color="#DDFF4455" />
-    <stroke android:width="2dp" android:color="#FFFFFF" />
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#CCFF3B6B" />
+    <stroke android:width="1.5dp" android:color="#80FFFFFF" />
 </shape>

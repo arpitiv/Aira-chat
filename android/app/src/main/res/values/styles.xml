@@ -4,7 +4,7 @@
         <item name="android:windowBackground">@color/aira_bg</item>
         <item name="android:statusBarColor">@color/aira_bg</item>
         <item name="android:navigationBarColor">@color/aira_bg</item>
-        <item name="colorPrimary">@color/aira_text_primary</item>
-        <item name="colorOnPrimary">@color/aira_bg</item>
+        <item name="colorPrimary">@color/aira_pink</item>
+        <item name="colorSecondary">@color/aira_pink_soft</item>
     </style>
 </resources>

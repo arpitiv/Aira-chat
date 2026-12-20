@@ -1,234 +1,343 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="320dp"
-    android:layout_height="wrap_content"
-    android:background="@drawable/bg_glass_card"
-    android:orientation="vertical"
-    android:padding="14dp">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/overlayScrim"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#5508040C"
+    android:clickable="true"
+    android:focusable="true">
 
-    <!-- Header Row -->
     <LinearLayout
-        android:layout_width="match_parent"
+        android:id="@+id/overlayGlassCard"
+        android:layout_width="342dp"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_gravity="center"
+        android:background="@drawable/bg_frosted_overlay"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <!-- Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvOverlayTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="AIRA • LIVE CHAT"
+                android:textColor="@color/aira_text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08" />
+
+            <TextView
+                android:id="@+id/tvSourceBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_vibe_pill"
+                android:paddingStart="9dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="9dp"
+                android:paddingBottom="3dp"
+                android:text="LIVE AI"
+                android:textColor="@color/aira_pink_soft"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnOverlayStop"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_chip"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
+                android:text="Stop"
+                android:textColor="@color/aira_red"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 3 Frosted Stat Tiles -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_chip"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="INTEREST"
+                    android:textColor="@color/aira_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/tvInterestScore"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="72%"
+                    android:textColor="@color/aira_text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_chip"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="WAIT (d*)"
+                    android:textColor="@color/aira_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/tvWaitTimer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="6m"
+                    android:textColor="@color/aira_green"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_chip"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="GHOST RISK"
+                    android:textColor="@color/aira_text_secondary"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/tvGhostRisk"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="22%"
+                    android:textColor="@color/aira_pink_soft"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Effort + Flags -->
+        <TextView
+            android:id="@+id/tvEffortAndVibe"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Flirty Tension • You 48% vs Them 52%"
+            android:textColor="@color/aira_pink_soft"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/tvOverlayTitle"
-            android:layout_width="0dp"
+            android:id="@+id/tvAsliMatlab"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="AIRA • LIVE RADAR"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.08" />
-
-        <TextView
-            android:id="@+id/btnOverlayCollapse"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_chip"
-            android:paddingStart="10dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="4dp"
-            android:text="Hide"
-            android:textColor="#FFFFFF"
+            android:padding="11dp"
+            android:text="Asli Matlab: Decoding their vibe..."
+            android:textColor="@color/aira_text_primary"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tvFlags"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:textColor="@color/aira_text_secondary"
             android:textSize="11sp" />
 
+        <!-- Quick In-Card Vibe Switcher + Regenerate -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/chipOverlayRizz"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_vibe_pill_active"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="Flirty"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/chipOverlayNonchalant"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_vibe_pill"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="Nonchalant"
+                    android:textColor="@color/aira_text_primary"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/chipOverlaySavage"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_vibe_pill"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="Roast"
+                    android:textColor="@color/aira_text_primary"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/chipOverlaySweet"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_vibe_pill"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="Sweet"
+                    android:textColor="@color/aira_text_primary"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/btnRegenReplies"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_btn_glass"
+                    android:gravity="center"
+                    android:paddingStart="11dp"
+                    android:paddingEnd="11dp"
+                    android:text="↻ New"
+                    android:textColor="@color/aira_pink_soft"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- 3 Live-Typing Reply Chips (ZERO Copy-Paste) -->
         <TextView
-            android:id="@+id/btnOverlayStop"
-            android:layout_width="wrap_content"
+            android:id="@+id/tvReply1"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginTop="10dp"
             android:background="@drawable/bg_chip"
-            android:paddingStart="10dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="4dp"
-            android:text="STOP"
-            android:textColor="#FF5C6C"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+            android:padding="12dp"
+            android:text="✨ Smooth: Loading smart reply..."
+            android:textColor="@color/aira_text_primary"
+            android:textSize="13sp" />
 
-    <!-- Metrics Row -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/tvReply2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:background="@drawable/bg_chip"
+            android:padding="12dp"
+            android:text="✨ Playful: Loading smart reply..."
+            android:textColor="@color/aira_text_primary"
+            android:textSize="13sp" />
 
+        <TextView
+            android:id="@+id/tvReply3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:background="@drawable/bg_chip"
+            android:padding="12dp"
+            android:text="✨ Bold: Loading smart reply..."
+            android:textColor="@color/aira_text_primary"
+            android:textSize="13sp" />
+
+        <!-- Footer Actions -->
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/bg_chip"
-            android:orientation="vertical"
-            android:padding="8dp">
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="INTEREST"
-                android:textColor="#A0A0B0"
-                android:textSize="10sp" />
+                android:id="@+id/btnRefreshScan"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_btn_glass"
+                android:gravity="center"
+                android:text="Rescan Chat"
+                android:textColor="@color/aira_text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
             <TextView
-                android:id="@+id/tvInterestScore"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="--%"
+                android:id="@+id/btnShareStory"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_btn_pink_glow"
+                android:gravity="center"
+                android:text="✨ Aura Story Card"
                 android:textColor="#FFFFFF"
-                android:textSize="18sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_chip"
-            android:orientation="vertical"
-            android:padding="8dp">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="WAIT (d*)"
-                android:textColor="#A0A0B0"
-                android:textSize="10sp" />
-            <TextView
-                android:id="@+id/tvWaitTimer"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="--"
-                android:textColor="#4ADE80"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_chip"
-            android:orientation="vertical"
-            android:padding="8dp">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="GHOST RISK"
-                android:textColor="#A0A0B0"
-                android:textSize="10sp" />
-            <TextView
-                android:id="@+id/tvGhostRisk"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="--%"
-                android:textColor="#FF6B9D"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- Effort & Vibe Line -->
-    <TextView
-        android:id="@+id/tvEffortAndVibe"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Scanning chat..."
-        android:textColor="#D0D0E0"
-        android:textSize="12sp" />
-
-    <!-- Asli Matlab Box -->
-    <TextView
-        android:id="@+id/tvAsliMatlab"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_chip"
-        android:padding="10dp"
-        android:text="Asli Matlab: Open any WhatsApp or IG chat to decode."
-        android:textColor="#FFFFFF"
-        android:textSize="12sp" />
-
-    <!-- Flags -->
-    <TextView
-        android:id="@+id/tvFlags"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:text=""
-        android:textColor="#A0A0B0"
-        android:textSize="11sp" />
-
-    <!-- 3 Tap-to-Type Replies -->
-    <TextView
-        android:id="@+id/tvReply1"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_chip"
-        android:padding="9dp"
-        android:text="Reply 1 loading..."
-        android:textColor="#FFFFFF"
-        android:textSize="12sp" />
-
-    <TextView
-        android:id="@+id/tvReply2"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:background="@drawable/bg_chip"
-        android:padding="9dp"
-        android:text="Reply 2 loading..."
-        android:textColor="#FFFFFF"
-        android:textSize="12sp" />
-
-    <TextView
-        android:id="@+id/tvReply3"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:background="@drawable/bg_chip"
-        android:padding="9dp"
-        android:text="Reply 3 loading..."
-        android:textColor="#FFFFFF"
-        android:textSize="12sp" />
-
-    <!-- Bottom Action Row -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/btnRefreshScan"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_chip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:gravity="center"
-            android:text="Rescan Now"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btnShareStory"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_pill_white"
-            android:gravity="center"
-            android:text="IG Story Card"
-            android:textColor="#060608"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:text="Tap any reply to live-type • Tap outside to close"
+            android:textColor="@color/aira_text_secondary"
+            android:textSize="10sp" />
     </LinearLayout>
-
-</LinearLayout>
+</FrameLayout>

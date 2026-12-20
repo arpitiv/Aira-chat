@@ -2,6 +2,7 @@ package com.aira.radar.keyboard
 
 import android.inputmethodservice.InputMethodService
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -50,6 +51,20 @@ class AiraKeyboardService : InputMethodService() {
         return view
     }
 
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        AiraStateBus.isKeyboardActive = true
+        val queued = AiraStateBus.consumePendingLiveType()
+        if (!queued.isNullOrBlank()) {
+            liveTypeReply(queued)
+        }
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        AiraStateBus.isKeyboardActive = false
+    }
+
     private fun observeState() {
         scope.launch {
             AiraStateBus.state.collectLatest { s ->
@@ -65,13 +80,13 @@ class AiraKeyboardService : InputMethodService() {
                 chipBox.removeAllViews()
                 val replies = s.ai.replies.ifEmpty {
                     listOf(
-                        com.aira.radar.model.SuggestedReply("Nonchalant", "Fair point, waise plan kya hai?"),
-                        com.aira.radar.model.SuggestedReply("Rizz", "Smooth tha ye 👀")
+                        com.aira.radar.model.SuggestedReply("Smooth", "acha wait, ye wali side pehli baar dekh raha hu"),
+                        com.aira.radar.model.SuggestedReply("Playful", "itna smooth mat bano warna aadat lag jayegi")
                     )
                 }
                 replies.forEach { rep ->
                     val chip = TextView(this@AiraKeyboardService).apply {
-                        text = "⚡ ${rep.text}"
+                        text = "✨ ${rep.text}"
                         textSize = 12f
                         setTextColor(android.graphics.Color.WHITE)
                         setBackgroundResource(R.drawable.bg_chip)
@@ -79,9 +94,12 @@ class AiraKeyboardService : InputMethodService() {
                         val lp = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.WRAP_CONTENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { marginEnd = 14 }
+                        ).apply { marginEnd = 12 }
                         layoutParams = lp
-                        setOnClickListener { liveTypeReply(rep.text) }
+                        setOnClickListener {
+                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            liveTypeReply(rep.text)
+                        }
                     }
                     chipBox.addView(chip)
                 }
@@ -90,7 +108,10 @@ class AiraKeyboardService : InputMethodService() {
 
         scope.launch {
             AiraStateBus.typeRequest.collectLatest { text ->
-                liveTypeReply(text)
+                if (currentInputConnection != null) {
+                    AiraStateBus.consumePendingLiveType()
+                    liveTypeReply(text)
+                }
             }
         }
     }
@@ -101,7 +122,7 @@ class AiraKeyboardService : InputMethodService() {
         typingJob = scope.launch {
             for (ch in text) {
                 ic.commitText(ch.toString(), 1)
-                delay(26L)
+                delay(24L)
             }
         }
     }
@@ -140,7 +161,10 @@ class AiraKeyboardService : InputMethodService() {
                         marginStart = 4
                         marginEnd = 4
                     }
-                    setOnClickListener { handleKey(rawKey) }
+                    setOnClickListener {
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        handleKey(rawKey)
+                    }
                 }
                 rowLayout.addView(keyBtn)
             }
@@ -185,6 +209,7 @@ class AiraKeyboardService : InputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        AiraStateBus.isKeyboardActive = false
         scope.cancel()
     }
 }

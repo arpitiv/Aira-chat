@@ -16,16 +16,19 @@ import org.json.JSONObject
 
 object AiraApiClient {
 
+    const val DEFAULT_WORKER_URL = "https://aira-radar-api.kumararpit8345work.workers.dev"
+
     suspend fun analyze(
         workerBaseUrl: String,
         bubbles: List<ChatBubble>,
         persona: String,
         customStyle: String,
         memorySummary: String,
-        local: LocalAnalysis
+        local: LocalAnalysis,
+        regenerateSalt: String = ""
     ): AiAnalysis = withContext(Dispatchers.IO) {
-        val trimmedUrl = workerBaseUrl.trim().trimEnd('/')
-        if (trimmedUrl.isBlank() || !trimmedUrl.startsWith("http")) {
+        val trimmedUrl = workerBaseUrl.ifBlank { DEFAULT_WORKER_URL }.trim().trimEnd('/')
+        if (!trimmedUrl.startsWith("http")) {
             return@withContext offlineFallback(bubbles, local, persona)
         }
 
@@ -34,6 +37,7 @@ object AiraApiClient {
                 put("persona", persona)
                 put("customStyle", customStyle)
                 put("memorySummary", memorySummary)
+                if (regenerateSalt.isNotBlank()) put("regenerateSalt", regenerateSalt)
                 put("localMetrics", JSONObject().apply {
                     put("interestScore", local.interestScore)
                     put("optimalWaitMinutes", local.optimalWaitMinutes)
@@ -43,7 +47,7 @@ object AiraApiClient {
                     put("dryCount", local.dryCount)
                 })
                 val arr = JSONArray()
-                bubbles.takeLast(8).forEach { b ->
+                bubbles.takeLast(12).forEach { b ->
                     arr.put(JSONObject().apply {
                         put("side", if (b.side == BubbleSide.THEM) "them" else "you")
                         put("text", b.text)
@@ -54,8 +58,8 @@ object AiraApiClient {
 
             val conn = (URL("$trimmedUrl/analyze").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 4500
-                readTimeout = 6000
+                connectTimeout = 6000
+                readTimeout = 9500
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
             }
@@ -78,20 +82,21 @@ object AiraApiClient {
                 if (repArr != null) {
                     for (i in 0 until repArr.length()) {
                         val r = repArr.getJSONObject(i)
-                        replies.add(SuggestedReply(r.optString("style", "Reply"), r.optString("text", "")))
+                        replies.add(SuggestedReply(r.optString("style", "Smooth"), r.optString("text", "")))
                     }
                 }
                 return@withContext AiAnalysis(
                     asliMatlab = json.optString("asli_matlab", "Vibe decoded."),
                     flirtScore = json.optInt("flirt_score", local.interestScore),
-                    vibeLabel = json.optString("vibe_label", "Mixed Signals"),
+                    vibeLabel = json.optString("vibe_label", "Playful Banter"),
                     flags = flags,
                     replies = replies,
-                    memoryNote = json.optString("memory_note", "")
+                    memoryNote = json.optString("memory_note", ""),
+                    source = json.optString("source", "ai-live")
                 )
             }
         } catch (_: Exception) {
-            // Fall back smoothly without interrupting live radar
+            // Smooth fallback when offline
         }
 
         offlineFallback(bubbles, local, persona)
@@ -102,50 +107,57 @@ object AiraApiClient {
         local: LocalAnalysis,
         persona: String
     ): AiAnalysis {
+        val lastThem = bubbles.lastOrNull { it.side == BubbleSide.THEM }?.text?.lowercase().orEmpty()
+        val isReel = lastThem.contains("reel")
+        if (isReel) {
+            return AiAnalysis(
+                asliMatlab = "Reel bhej ke vibe test kar rahe hain — smooth banter ka perfect chance hai.",
+                flirtScore = 68,
+                vibeLabel = "Playful Banter",
+                flags = listOf(FlagBadge("green", "Reel Initiator"), FlagBadge("green", "Good Vibe")),
+                replies = listOf(
+                    SuggestedReply("Smooth", "ye reel dekh ke meri yaad aayi ya feed me aise hi dikh gayi?"),
+                    SuggestedReply("Playful", "itni accurate reels mat bhejo warna mujhe lagega tum stalk karti ho"),
+                    SuggestedReply("Bold", "reel toh mast hai, par tumhara real update kya hai aaj ka?")
+                ),
+                memoryNote = "Shares reels to start conversation.",
+                source = "offline"
+            )
+        }
         val dry = local.dryCount > 0 || local.interestScore < 45
-        val vibe = when {
-            local.interestScore >= 75 -> "Flirty Tension"
-            local.interestScore >= 50 -> "Good Energy"
-            else -> "Dry Zone"
-        }
-        val asli = when {
-            dry -> "Low effort vibe hai — thoda pull back karo aur wait timer follow karo."
-            local.interestScore >= 75 -> "High energy! Baat aage badhane ka full mood hai."
-            else -> "Balanced chal raha hai — over-text mat karo."
-        }
         val replies = when (persona) {
-            "rizz" -> listOf(
-                SuggestedReply("Rizz", "Acha wait, ye toh kaafi interesting side hai tumhari"),
-                SuggestedReply("Playful", "Itna mat impress karo warna aadat lag jayegi"),
-                SuggestedReply("Short", "Smooth tha ye")
+            "nonchalant" -> listOf(
+                SuggestedReply("Smooth", "fair point, waise tumhara plan kya hai phir?"),
+                SuggestedReply("Playful", "noted, par isme thoda plot twist lag raha hai"),
+                SuggestedReply("Bold", "valid hai, phir kab mil raha hai update?")
             )
             "savage" -> listOf(
-                SuggestedReply("Savage", "Itna lamba reply padhne me thak gaya main"),
-                SuggestedReply("Tease", "Aaj battery 1% pe chal rahi hai kya?"),
-                SuggestedReply("Short", "Bold claim hai")
+                SuggestedReply("Smooth", "confidence 10/10 hai, bas proof abhi pending hai"),
+                SuggestedReply("Playful", "ye line khud sochi ya best friend se approve karwayi?"),
+                SuggestedReply("Bold", "bold claim hai, dekhte hain kitna sach nikalta hai")
             )
             "sweet" -> listOf(
-                SuggestedReply("Sweet", "Sachi? Phir aage kya hua batao na"),
-                SuggestedReply("Warm", "Haha tumhare paas hamesha best stories hoti hain"),
-                SuggestedReply("Short", "Aww nice yaar")
+                SuggestedReply("Smooth", "sachi? phir aage kya hua poori story batao"),
+                SuggestedReply("Playful", "haha tumhare paas hamesha best stories hoti hain"),
+                SuggestedReply("Bold", "nice yaar, aaj ka din solid gaya lagta hai")
             )
             else -> listOf(
-                SuggestedReply("Nonchalant", "Fair point, waise plan kya hai phir?"),
-                SuggestedReply("Cool", "Noted, dekhte hain kitna sach bol rahe ho"),
-                SuggestedReply("Short", "Valid hai")
+                SuggestedReply("Smooth", "acha wait, ye wali side toh pehli baar dekh raha hu tumhari"),
+                SuggestedReply("Playful", "itna smooth mat bano warna mujhe aadat lag jayegi"),
+                SuggestedReply("Bold", "interesting... ispe toh proper coffee discussion banta hai")
             )
         }
-        val flags = listOf(
-            FlagBadge(if (dry) "red" else "green", if (dry) "Dry Replier" else "Matches Energy"),
-            FlagBadge(if (local.youEffortPercent > 68) "red" else "green", if (local.youEffortPercent > 68) "You Chasing" else "Balanced Effort")
-        )
         return AiAnalysis(
-            asliMatlab = asli,
+            asliMatlab = if (dry) "Thoda dry chal raha hai — chase mat karo, playful flip maro." else "Energy solid hai — baat aage badhane ka sahi time hai.",
             flirtScore = local.interestScore,
-            vibeLabel = vibe,
-            flags = flags,
+            vibeLabel = if (local.interestScore >= 72) "Flirty Tension" else if (dry) "Dry Zone" else "Playful Banter",
+            flags = listOf(
+                FlagBadge(if (dry) "red" else "green", if (dry) "Dry Replies" else "Active Vibe"),
+                FlagBadge(if (local.youEffortPercent > 68) "red" else "green", if (local.youEffortPercent > 68) "You Chasing" else "Balanced Effort")
+            ),
             replies = replies,
-            memoryNote = "Interest ${local.interestScore}%, effort ${local.themEffortPercent}% them."
+            memoryNote = "Interest ${local.interestScore}%, effort ${local.themEffortPercent}% them.",
+            source = "offline"
         )
     }
 }

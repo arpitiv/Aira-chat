@@ -5,8 +5,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -22,10 +20,12 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -36,7 +36,6 @@ import com.aira.radar.R
 import com.aira.radar.data.AiraMemoryStore
 import com.aira.radar.data.AiraStateBus
 import com.aira.radar.engine.ChatOcrParser
-import com.aira.radar.engine.ForegroundAppGuard
 import com.aira.radar.engine.LocalSignalEngine
 import com.aira.radar.model.ContactMemory
 import com.aira.radar.model.OrbMood
@@ -56,6 +55,7 @@ import kotlin.math.abs
 class ScreenWatchService : Service() {
 
     companion object {
+        const val ACTION_SHOW_ORB_IDLE = "com.aira.radar.SHOW_ORB_IDLE"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_DATA = "result_data"
         private const val CHANNEL_ID = "aira_radar_live"
@@ -81,10 +81,10 @@ class ScreenWatchService : Service() {
     private var lastFrameHash: Long = 0L
     private var lastAiSignature: String = ""
     private var isExpanded = false
-    private var lastKnownPkg: String? = null
+    private var regenCounter = 0
 
     private val autoTuckRunnable = Runnable {
-        orbView?.animate()?.alpha(0.55f)?.setDuration(300)?.start()
+        orbView?.animate()?.alpha(0.72f)?.setDuration(300)?.start()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -97,6 +97,20 @@ class ScreenWatchService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val action = intent?.action
+        val notif = buildNotification()
+
+        if (action == ACTION_SHOW_ORB_IDLE) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+            setupFloatingOrb()
+            AiraStateBus.update { it.copy(isOrbVisible = true) }
+            return START_STICKY
+        }
+
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
             ?: Activity.RESULT_CANCELED
         val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -106,7 +120,6 @@ class ScreenWatchService : Service() {
             intent?.getParcelableExtra(EXTRA_DATA)
         }
 
-        val notif = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         } else {
@@ -117,8 +130,8 @@ class ScreenWatchService : Service() {
             setupProjection(resultCode, data)
             setupFloatingOrb()
             startPixelDiffWatcher()
-            AiraStateBus.update { it.copy(isRunning = true) }
-        } else {
+            AiraStateBus.update { it.copy(isRunning = true, isOrbVisible = true) }
+        } else if (orbView == null) {
             stopSelf()
         }
 
@@ -126,15 +139,17 @@ class ScreenWatchService : Service() {
     }
 
     private fun setupProjection(resultCode: Int, data: Intent) {
+        virtualDisplay?.release()
+        imageReader?.close()
+        mediaProjection?.stop()
+
         val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val proj = mgr.getMediaProjection(resultCode, data) ?: run {
-            stopSelf()
-            return
-        }
+        val proj = mgr.getMediaProjection(resultCode, data) ?: return
         mediaProjection = proj
         proj.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
-                stopSelf()
+                watchJob?.cancel()
+                AiraStateBus.update { it.copy(isRunning = false) }
             }
         }, mainHandler)
 
@@ -156,9 +171,12 @@ class ScreenWatchService : Service() {
     }
 
     private fun setupFloatingOrb() {
-        if (orbView != null) return
+        if (orbView != null) {
+            orbView?.visibility = View.VISIBLE
+            return
+        }
         val density = resources.displayMetrics.density
-        val orbSizePx = (86 * density).toInt()
+        val orbSizePx = (90 * density).toInt()
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -168,14 +186,14 @@ class ScreenWatchService : Service() {
 
         val params = WindowManager.LayoutParams(
             orbSizePx,
-            (orbSizePx * 1.15f).toInt(),
+            (orbSizePx * 1.18f).toInt(),
             overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = resources.displayMetrics.widthPixels - orbSizePx - (10 * density).toInt()
-            y = (resources.displayMetrics.heightPixels * 0.35f).toInt()
+            x = resources.displayMetrics.widthPixels - orbSizePx - (8 * density).toInt()
+            y = (resources.displayMetrics.heightPixels * 0.34f).toInt()
         }
         orbParams = params
 
@@ -188,11 +206,12 @@ class ScreenWatchService : Service() {
         var touchStartY = 0f
         var dragging = false
 
-        view.setOnTouchListener { _, event ->
+        view.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     mainHandler.removeCallbacks(autoTuckRunnable)
                     view.alpha = 1f
+                    v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start()
                     startX = params.x
                     startY = params.y
                     touchStartX = event.rawX
@@ -206,6 +225,7 @@ class ScreenWatchService : Service() {
                     if (abs(dx) > 10 || abs(dy) > 10) {
                         dragging = true
                         showCloseZone(true)
+                        view.setLookOffset(dx / 120f, dy / 120f)
                     }
                     params.x = startX + dx
                     params.y = startY + dy
@@ -213,6 +233,8 @@ class ScreenWatchService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                    view.setLookOffset(0f, 0f)
                     showCloseZone(false)
                     val screenH = resources.displayMetrics.heightPixels
                     if (dragging && event.rawY > screenH * 0.84f) {
@@ -220,6 +242,7 @@ class ScreenWatchService : Service() {
                         return@setOnTouchListener true
                     }
                     if (!dragging) {
+                        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         toggleExpandedCard()
                     } else {
                         snapOrbToEdge(view, params)
@@ -238,11 +261,7 @@ class ScreenWatchService : Service() {
     private fun snapOrbToEdge(view: View, params: WindowManager.LayoutParams) {
         val screenW = resources.displayMetrics.widthPixels
         val margin = (8 * resources.displayMetrics.density).toInt()
-        val targetX = if (params.x + view.width / 2 < screenW / 2) {
-            margin
-        } else {
-            screenW - view.width - margin
-        }
+        val targetX = if (params.x + view.width / 2 < screenW / 2) margin else screenW - view.width - margin
 
         val startX = params.x.toFloat()
         SpringAnimation(view, DynamicAnimation.TRANSLATION_X, 0f).apply {
@@ -298,74 +317,166 @@ class ScreenWatchService : Service() {
     }
 
     private fun toggleExpandedCard() {
-        if (isExpanded) {
-            hideExpandedCard()
-        } else {
-            showExpandedCard()
-        }
+        if (isExpanded) hideExpandedCard() else showExpandedCard()
     }
 
     private fun showExpandedCard() {
         if (expandedView != null) return
-        val card = LayoutInflater.from(this).inflate(R.layout.overlay_expanded_card, null)
+        val root = LayoutInflater.from(this).inflate(R.layout.overlay_expanded_card, null)
+        val glassCard = root.findViewById<View>(R.id.overlayGlassCard)
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
             @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = (76 * resources.displayMetrics.density).toInt()
+
+        var flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
         }
 
-        card.findViewById<View>(R.id.btnOverlayCollapse).setOnClickListener { hideExpandedCard() }
-        card.findViewById<View>(R.id.btnOverlayStop).setOnClickListener { stopSelf() }
-        card.findViewById<View>(R.id.btnRefreshScan).setOnClickListener {
-            lastFrameHash = 0L
-            orbView?.updateState(OrbMood.SCANNING, "...")
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            overlayType,
+            flags,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.CENTER
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                blurBehindRadius = 42
+            }
         }
-        card.findViewById<View>(R.id.btnShareStory).setOnClickListener {
+
+        // Tap anywhere outside the glass card -> smooth close!
+        root.findViewById<View>(R.id.overlayScrim).setOnClickListener {
+            hideExpandedCard()
+        }
+        glassCard.setOnClickListener { /* consume inside taps */ }
+
+        root.findViewById<View>(R.id.btnOverlayStop).setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            stopSelf()
+        }
+
+        root.findViewById<View>(R.id.btnRefreshScan).setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            lastFrameHash = 0L
+            lastAiSignature = ""
+            orbView?.updateState(OrbMood.SCANNING, "Scanning...")
+            Toast.makeText(this, "AIRA rescanning chat...", Toast.LENGTH_SHORT).show()
+        }
+
+        root.findViewById<View>(R.id.btnShareStory).setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             hideExpandedCard()
             StoryCardGenerator.shareStoryCard(this, AiraStateBus.state.value)
         }
 
+        // In-Card Vibe Switcher Pills
+        val vibeMap = mapOf(
+            R.id.chipOverlayRizz to "rizz",
+            R.id.chipOverlayNonchalant to "nonchalant",
+            R.id.chipOverlaySavage to "savage",
+            R.id.chipOverlaySweet to "sweet"
+        )
+        vibeMap.forEach { (id, personaKey) ->
+            root.findViewById<TextView>(id).setOnClickListener { v ->
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                getSharedPreferences("aira_prefs", Context.MODE_PRIVATE)
+                    .edit().putString("persona", personaKey).apply()
+                AiraStateBus.update { it.copy(activePersona = personaKey) }
+                renderExpandedCard()
+                triggerAiRefresh(forceRegen = true)
+            }
+        }
+
+        root.findViewById<View>(R.id.btnRegenReplies).setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            triggerAiRefresh(forceRegen = true)
+        }
+
+        // ZERO COPY-PASTE! Live-type straight into chat via AIRA Keyboard!
         val replyIds = listOf(R.id.tvReply1, R.id.tvReply2, R.id.tvReply3)
         replyIds.forEachIndexed { idx, id ->
-            card.findViewById<TextView>(id).setOnClickListener {
+            root.findViewById<TextView>(id).setOnClickListener { v ->
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 val reply = AiraStateBus.state.value.ai.replies.getOrNull(idx)?.text ?: return@setOnClickListener
                 AiraStateBus.requestLiveType(reply)
-                val clip = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                clip.setPrimaryClip(ClipData.newPlainText("AIRA Reply", reply))
-                Toast.makeText(this, "AIRA typing reply...", Toast.LENGTH_SHORT).show()
+                if (!AiraStateBus.isKeyboardActive) {
+                    val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+                    imm.showInputMethodPicker()
+                    Toast.makeText(this, "Pick AIRA Keyboard — auto-typing reply ✨", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "AIRA typing live ✨", Toast.LENGTH_SHORT).show()
+                }
                 hideExpandedCard()
             }
         }
 
-        expandedView = card
+        expandedView = root
         isExpanded = true
-        windowManager.addView(card, params)
+        windowManager.addView(root, params)
         renderExpandedCard()
+
+        // Smooth Spring Enter Animation
+        glassCard.alpha = 0f
+        glassCard.scaleX = 0.88f
+        glassCard.scaleY = 0.88f
+        glassCard.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220L).start()
     }
 
     private fun hideExpandedCard() {
-        expandedView?.let {
-            try { windowManager.removeView(it) } catch (_: Exception) {}
-        }
+        val root = expandedView ?: return
         expandedView = null
         isExpanded = false
+        val glassCard = root.findViewById<View>(R.id.overlayGlassCard)
+        glassCard.animate().alpha(0f).scaleX(0.90f).scaleY(0.90f).setDuration(150L).withEndAction {
+            try { windowManager.removeView(root) } catch (_: Exception) {}
+        }.start()
+    }
+
+    private fun triggerAiRefresh(forceRegen: Boolean) {
+        val s = AiraStateBus.state.value
+        if (s.recentBubbles.isEmpty()) return
+        regenCounter += 1
+        val salt = if (forceRegen) regenCounter.toString() else ""
+        orbView?.updateState(OrbMood.SCANNING, "Thinking...")
+        scope.launch(Dispatchers.Default) {
+            val prefs = getSharedPreferences("aira_prefs", Context.MODE_PRIVATE)
+            val workerUrl = prefs.getString("worker_url", AiraApiClient.DEFAULT_WORKER_URL)
+                ?: AiraApiClient.DEFAULT_WORKER_URL
+            val persona = prefs.getString("persona", "rizz") ?: "rizz"
+            val customStyle = prefs.getString("custom_style", "") ?: ""
+            val prevMemory = memoryStore.getByContact(s.contactName)
+
+            val ai = AiraApiClient.analyze(
+                workerBaseUrl = workerUrl,
+                bubbles = s.recentBubbles,
+                persona = persona,
+                customStyle = customStyle,
+                memorySummary = prevMemory?.memoryNote.orEmpty(),
+                local = s.local,
+                regenerateSalt = salt
+            )
+            launch(Dispatchers.Main) {
+                AiraStateBus.update { it.copy(ai = ai) }
+                orbView?.updateState(
+                    s.local.mood,
+                    "${s.local.interestScore}% • ${LocalSignalEngine.formatWait(s.local.optimalWaitMinutes)}"
+                )
+                renderExpandedCard()
+            }
+        }
     }
 
     private fun renderExpandedCard() {
         val card = expandedView ?: return
         val s = AiraStateBus.state.value
         card.findViewById<TextView>(R.id.tvOverlayTitle).text = "AIRA • ${s.contactName.uppercase()}"
+        card.findViewById<TextView>(R.id.tvSourceBadge).text =
+            if (s.ai.source == "ai-live") "✨ LIVE AI" else "LOCAL"
         card.findViewById<TextView>(R.id.tvInterestScore).text = "${s.local.interestScore}%"
         card.findViewById<TextView>(R.id.tvWaitTimer).text = LocalSignalEngine.formatWait(s.local.optimalWaitMinutes)
         card.findViewById<TextView>(R.id.tvGhostRisk).text = "${s.local.ghostRiskPercent}%"
@@ -373,8 +484,21 @@ class ScreenWatchService : Service() {
             "${s.ai.vibeLabel} (${s.ai.flirtScore}% Flirt) • You ${s.local.youEffortPercent}% vs Them ${s.local.themEffortPercent}%"
         card.findViewById<TextView>(R.id.tvAsliMatlab).text = "Asli Matlab: ${s.ai.asliMatlab}"
         card.findViewById<TextView>(R.id.tvFlags).text = s.ai.flags.joinToString("   ") {
-            val dot = if (it.type == "red") "🔴" else "🟢"
+            val dot = if (it.type == "red") "🚩" else "💚"
             "$dot ${it.label}"
+        }
+
+        val activePersona = getSharedPreferences("aira_prefs", Context.MODE_PRIVATE)
+            .getString("persona", "rizz") ?: "rizz"
+        val pills = listOf(
+            R.id.chipOverlayRizz to "rizz",
+            R.id.chipOverlayNonchalant to "nonchalant",
+            R.id.chipOverlaySavage to "savage",
+            R.id.chipOverlaySweet to "sweet"
+        )
+        pills.forEach { (id, key) ->
+            val tv = card.findViewById<TextView>(id)
+            tv.setBackgroundResource(if (key == activePersona) R.drawable.bg_vibe_pill_active else R.drawable.bg_vibe_pill)
         }
 
         val replyIds = listOf(R.id.tvReply1, R.id.tvReply2, R.id.tvReply3)
@@ -383,7 +507,7 @@ class ScreenWatchService : Service() {
             val rep = s.ai.replies.getOrNull(idx)
             if (rep != null) {
                 tv.visibility = View.VISIBLE
-                tv.text = "⚡ ${rep.style}: ${rep.text}"
+                tv.text = "✨ ${rep.style}: ${rep.text}"
             } else {
                 tv.visibility = View.GONE
             }
@@ -395,21 +519,6 @@ class ScreenWatchService : Service() {
         watchJob = scope.launch(Dispatchers.Default) {
             while (isActive) {
                 delay(1200L)
-                val (allowedApp, detectedPkg) = ForegroundAppGuard.isAllowedChatApp(this@ScreenWatchService, lastKnownPkg)
-                lastKnownPkg = detectedPkg
-                if (!allowedApp) {
-                    launch(Dispatchers.Main) {
-                        orbView?.visibility = View.GONE
-                        hideExpandedCard()
-                    }
-                    continue
-                } else {
-                    launch(Dispatchers.Main) {
-                        if (orbView?.visibility != View.VISIBLE) {
-                            orbView?.visibility = View.VISIBLE
-                        }
-                    }
-                }
                 val bmp = captureLatestBitmap() ?: continue
                 val hash = computeFastCenterHash(bmp)
                 if (hash == lastFrameHash) {
@@ -418,13 +527,16 @@ class ScreenWatchService : Service() {
                 }
                 lastFrameHash = hash
 
-                // 0-Delay Local OCR + 6-Signal Engine
                 val parsed = ChatOcrParser.parseBitmap(bmp)
                 bmp.recycle()
                 if (parsed.bubbles.isEmpty()) continue
 
                 val prevMemory = memoryStore.getByContact(parsed.contactName)
-                val local = LocalSignalEngine.analyze(parsed.bubbles, prevMemory?.lastInterest)
+                val baseLocal = LocalSignalEngine.analyze(parsed.bubbles, prevMemory?.lastInterest)
+                val realLatency = AiraStateBus.getRealLatencyMinutes(parsed.contactName)
+                val local = if (realLatency != null) {
+                    baseLocal.copy(avgThemReplyMin = realLatency)
+                } else baseLocal
 
                 launch(Dispatchers.Main) {
                     AiraStateBus.update {
@@ -442,13 +554,13 @@ class ScreenWatchService : Service() {
                     renderExpandedCard()
                 }
 
-                // Trigger Layer 2 AI only when visible chat text actually changes
-                val signature = parsed.bubbles.takeLast(4).joinToString("|") { it.text }
+                val signature = parsed.bubbles.takeLast(5).joinToString("|") { it.text }
                 if (signature != lastAiSignature) {
                     lastAiSignature = signature
                     val prefs = getSharedPreferences("aira_prefs", Context.MODE_PRIVATE)
-                    val workerUrl = prefs.getString("worker_url", "") ?: ""
-                    val persona = prefs.getString("persona", "nonchalant") ?: "nonchalant"
+                    val workerUrl = prefs.getString("worker_url", AiraApiClient.DEFAULT_WORKER_URL)
+                        ?: AiraApiClient.DEFAULT_WORKER_URL
+                    val persona = prefs.getString("persona", "rizz") ?: "rizz"
                     val customStyle = prefs.getString("custom_style", "") ?: ""
 
                     val ai = AiraApiClient.analyze(
@@ -456,7 +568,7 @@ class ScreenWatchService : Service() {
                         bubbles = parsed.bubbles,
                         persona = persona,
                         customStyle = customStyle,
-                        memorySummary = prevMemory?.memoryNote ?: "",
+                        memorySummary = prevMemory?.memoryNote.orEmpty(),
                         local = local
                     )
 
@@ -465,7 +577,7 @@ class ScreenWatchService : Service() {
                             contactKey = parsed.contactName,
                             lastInterest = local.interestScore,
                             avgReplyMin = local.avgThemReplyMin,
-                            memoryNote = ai.memoryNote.ifBlank { "Interest ${local.interestScore}%" },
+                            memoryNote = ai.memoryNote.ifBlank { prevMemory?.memoryNote.orEmpty() },
                             updatedAtMs = System.currentTimeMillis()
                         )
                     )
@@ -480,64 +592,59 @@ class ScreenWatchService : Service() {
     }
 
     private fun captureLatestBitmap(): Bitmap? {
-        val reader = imageReader ?: return null
-        val image = try { reader.acquireLatestImage() } catch (_: Exception) { null } ?: return null
+        val img = try { imageReader?.acquireLatestImage() } catch (_: Exception) { null } ?: return null
         return try {
-            val plane = image.planes[0]
+            val plane = img.planes[0]
             val buffer = plane.buffer
             val pixelStride = plane.pixelStride
             val rowStride = plane.rowStride
-            val rowPadding = rowStride - pixelStride * image.width
+            val rowPadding = rowStride - pixelStride * img.width
             val rawBmp = Bitmap.createBitmap(
-                image.width + rowPadding / pixelStride,
-                image.height,
+                img.width + rowPadding / pixelStride,
+                img.height,
                 Bitmap.Config.ARGB_8888
             )
             rawBmp.copyPixelsFromBuffer(buffer)
-            Bitmap.createBitmap(rawBmp, 0, 0, image.width, image.height).also {
-                if (it != rawBmp) rawBmp.recycle()
-            }
+            val cropped = Bitmap.createBitmap(rawBmp, 0, 0, img.width, img.height)
+            rawBmp.recycle()
+            cropped
         } catch (_: Exception) {
             null
         } finally {
-            image.close()
+            img.close()
         }
     }
 
     private fun computeFastCenterHash(bmp: Bitmap): Long {
-        var hash = 1125899906842597L
-        val stepX = (bmp.width / 12).coerceAtLeast(8)
-        val stepY = (bmp.height / 18).coerceAtLeast(8)
-        val startY = (bmp.height * 0.2f).toInt()
-        val endY = (bmp.height * 0.8f).toInt()
-        var y = startY
+        var h = 1125899906842597L
+        val stepX = (bmp.width / 10).coerceAtLeast(1)
+        val stepY = (bmp.height / 14).coerceAtLeast(1)
+        var y = (bmp.height * 0.16f).toInt()
+        val endY = (bmp.height * 0.82f).toInt()
         while (y < endY) {
-            var x = stepX
-            while (x < bmp.width - stepX) {
-                hash = 31L * hash + (bmp.getPixel(x, y) ushr 4)
+            var x = (bmp.width * 0.08f).toInt()
+            val endX = (bmp.width * 0.92f).toInt()
+            while (x < endX) {
+                val px = bmp.getPixel(x, y)
+                h = 31L * h + (px and 0x00F0F0F0)
                 x += stepX
             }
             y += stepY
         }
-        return hash
+        return h
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "AIRA Live Chat Radar",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val mgr = getSystemService(NotificationManager::class.java)
-            mgr.createNotificationChannel(channel)
+            val ch = NotificationChannel(CHANNEL_ID, "AIRA Live Wingman", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
     }
 
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("AIRA Live Radar Active")
-            .setContentText("Drag cute orb to X anytime to stop (0% battery when off)")
+            .setContentTitle("AIRA Cute Wingman Active")
+            .setContentText("Tap Pink Bubble anytime for live vibe & replies")
             .setSmallIcon(R.drawable.ic_aira_launcher)
             .setOngoing(true)
             .build()
@@ -545,18 +652,16 @@ class ScreenWatchService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        AiraStateBus.update { it.copy(isRunning = false) }
         watchJob?.cancel()
-        scope.cancel()
-        mainHandler.removeCallbacksAndMessages(null)
+        mainHandler.removeCallbacks(autoTuckRunnable)
         hideExpandedCard()
         showCloseZone(false)
-        orbView?.let {
-            try { windowManager.removeView(it) } catch (_: Exception) {}
-        }
+        orbView?.let { try { windowManager.removeView(it) } catch (_: Exception) {} }
         orbView = null
         virtualDisplay?.release()
         imageReader?.close()
         mediaProjection?.stop()
+        AiraStateBus.update { it.copy(isRunning = false, isOrbVisible = false) }
+        scope.cancel()
     }
 }
