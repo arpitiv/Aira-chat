@@ -80,7 +80,7 @@
                     android:paddingTop="4dp"
                     android:paddingEnd="12dp"
                     android:paddingBottom="4dp"
-                    android:text="0 / 4 Ready"
+                    android:text="0 / 3 Ready"
                     android:textColor="#FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -90,7 +90,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Complete all 4 quick taps once so AIRA can float, read vibes, and live-type smooth replies smoothly."
+                android:text="Complete all 3 quick taps once so AIRA can float, read vibes, and live-type smooth replies smoothly."
                 android:textColor="@color/aira_text_secondary"
                 android:textSize="12sp" />
 
@@ -249,54 +249,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Step 4: Notification Radar -->
-            <LinearLayout
-                android:id="@+id/cardStep4"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_chip"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/tvStep4Title"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="4. Notification Vibe Radar"
-                        android:textColor="@color/aira_text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Tracks real reply speed &amp; deleted texts"
-                        android:textColor="@color/aira_text_secondary"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/btnStep4Notif"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_btn_pink_glow"
-                    android:gravity="center"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:text="Allow"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
         </LinearLayout>
 
         <!-- MAIN PREMIUM DASHBOARD (UNLOCKED AFTER ALL 4 PERMISSIONS) -->

@@ -2,7 +2,6 @@ package com.aira.radar
 
 import android.Manifest
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,7 +26,6 @@ import androidx.core.content.ContextCompat
 import com.aira.radar.data.AiraMemoryStore
 import com.aira.radar.data.AiraStateBus
 import com.aira.radar.net.AiraApiClient
-import com.aira.radar.service.AiraNotificationListener
 import com.aira.radar.service.ScreenWatchService
 import com.aira.radar.ui.CuteAiraOrbView
 import kotlinx.coroutines.CoroutineScope
@@ -51,7 +49,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnStep1Restricted: TextView
     private lateinit var btnStep2Overlay: TextView
     private lateinit var btnStep3Keyboard: TextView
-    private lateinit var btnStep4Notif: TextView
 
     private lateinit var tvRadarStatus: TextView
     private lateinit var btnToggleRadar: TextView
@@ -62,20 +59,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnClearMemory: TextView
 
     private var waitingForOverlay = false
-    private var waitingForNotif = false
 
     private val pollAutoReturn = object : Runnable {
         override fun run() {
             val doneOverlay = waitingForOverlay && Settings.canDrawOverlays(this@MainActivity)
-            val doneNotif = waitingForNotif && isNotificationListenerEnabled()
-            if (doneOverlay || doneNotif) {
+            if (doneOverlay) {
                 waitingForOverlay = false
-                waitingForNotif = false
                 val back = Intent(this@MainActivity, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
                 startActivity(back)
-            } else if (waitingForOverlay || waitingForNotif) {
+            } else if (waitingForOverlay) {
                 pollHandler.postDelayed(this, 600L)
             }
         }
@@ -124,7 +118,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         waitingForOverlay = false
-        waitingForNotif = false
         pollHandler.removeCallbacks(pollAutoReturn)
         refreshSetupGate()
         refreshMemoryVault()
@@ -140,7 +133,6 @@ class MainActivity : AppCompatActivity() {
         btnStep1Restricted = findViewById(R.id.btnStep1Restricted)
         btnStep2Overlay = findViewById(R.id.btnStep2Overlay)
         btnStep3Keyboard = findViewById(R.id.btnStep3Keyboard)
-        btnStep4Notif = findViewById(R.id.btnStep4Notif)
 
         tvRadarStatus = findViewById(R.id.tvRadarStatus)
         btnToggleRadar = findViewById(R.id.btnToggleRadar)
@@ -203,15 +195,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Step 4: Notification Access + Auto-Return
-        attachSpringTap(btnStep4Notif) {
-            if (!isNotificationListenerEnabled()) {
-                waitingForNotif = true
-                pollHandler.postDelayed(pollAutoReturn, 700L)
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            }
-        }
-
         // Dashboard Controls
         attachSpringTap(btnToggleRadar) {
             if (AiraStateBus.state.value.isRunning) {
@@ -260,11 +243,10 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("aira_prefs", Context.MODE_PRIVATE)
         val hasOverlay = Settings.canDrawOverlays(this)
         val hasKeyboard = isAiraKeyboardEnabled()
-        val hasNotif = isNotificationListenerEnabled()
-        val step1Done = hasOverlay || hasNotif || prefs.getBoolean("step1_opened", false)
+        val step1Done = hasOverlay || prefs.getBoolean("step1_opened", false)
 
-        val doneCount = listOf(step1Done, hasOverlay, hasKeyboard, hasNotif).count { it }
-        tvSetupProgress.text = "$doneCount / 4 Ready"
+        val doneCount = listOf(step1Done, hasOverlay, hasKeyboard).count { it }
+        tvSetupProgress.text = "$doneCount / 3 Ready"
 
         tvStep1Badge.text = if (step1Done) "✓" else "1"
         btnStep1Restricted.text = if (step1Done) "Restricted Settings Ready ✓" else "Open AIRA App Info (1-Tap)"
@@ -275,10 +257,7 @@ class MainActivity : AppCompatActivity() {
         btnStep3Keyboard.text = if (hasKeyboard) "Done ✓" else "Enable"
         btnStep3Keyboard.setBackgroundResource(if (hasKeyboard) R.drawable.bg_btn_glass else R.drawable.bg_btn_pink_glow)
 
-        btnStep4Notif.text = if (hasNotif) "Done ✓" else "Allow"
-        btnStep4Notif.setBackgroundResource(if (hasNotif) R.drawable.bg_btn_glass else R.drawable.bg_btn_pink_glow)
-
-        val allGranted = hasOverlay && hasKeyboard && hasNotif
+        val allGranted = hasOverlay && hasKeyboard
         if (allGranted) {
             llSetupGate.visibility = View.GONE
             llMainDashboard.visibility = View.VISIBLE
@@ -298,12 +277,6 @@ class MainActivity : AppCompatActivity() {
     private fun isAiraKeyboardEnabled(): Boolean {
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_INPUT_METHODS).orEmpty()
         return enabled.contains(packageName)
-    }
-
-    private fun isNotificationListenerEnabled(): Boolean {
-        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
-        val cn = ComponentName(this, AiraNotificationListener::class.java).flattenToString()
-        return flat.contains(cn) || flat.contains(packageName)
     }
 
     private fun updateVibePills(activeKey: String) {
