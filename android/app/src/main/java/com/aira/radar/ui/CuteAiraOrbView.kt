@@ -91,10 +91,6 @@ class CuteAiraOrbView @JvmOverloads constructor(
         }
     }
 
-    init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
-    }
-
     fun setBadgeVisible(visible: Boolean) {
         showBadge = visible
         invalidate()

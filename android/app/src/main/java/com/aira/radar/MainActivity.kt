@@ -95,23 +95,34 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        memoryStore = AiraMemoryStore(this)
+        try {
+            setContentView(R.layout.activity_main)
+            memoryStore = AiraMemoryStore(this)
 
-        // Ensure default live Worker URL is saved automatically
-        val prefs = getSharedPreferences("aira_prefs", Context.MODE_PRIVATE)
-        if (prefs.getString("worker_url", "").isNullOrBlank()) {
-            prefs.edit().putString("worker_url", AiraApiClient.DEFAULT_WORKER_URL).apply()
-        }
+            // Ensure default live Worker URL is saved automatically
+            val prefs = getSharedPreferences("aira_prefs", Context.MODE_PRIVATE)
+            if (prefs.getString("worker_url", "").isNullOrBlank()) {
+                prefs.edit().putString("worker_url", AiraApiClient.DEFAULT_WORKER_URL).apply()
+            }
 
-        bindViews()
-        setupListeners()
-        observeRadarState()
+            bindViews()
+            setupListeners()
+            observeRadarState()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } catch (t: Throwable) {
+            val tv = TextView(this).apply {
+                text = "AIRA Startup Diagnostic:\n${t.javaClass.simpleName}: ${t.message}\n\n${t.stackTraceToString().take(800)}"
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(android.graphics.Color.BLACK)
+                setPadding(36, 80, 36, 36)
+                textSize = 12f
+            }
+            setContentView(tv)
         }
     }
 
@@ -119,8 +130,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         waitingForOverlay = false
         pollHandler.removeCallbacks(pollAutoReturn)
-        refreshSetupGate()
-        refreshMemoryVault()
+        if (::llSetupGate.isInitialized) {
+            try {
+                refreshSetupGate()
+                refreshMemoryVault()
+            } catch (_: Exception) {}
+        }
     }
 
     private fun bindViews() {
@@ -263,10 +278,14 @@ class MainActivity : AppCompatActivity() {
             llMainDashboard.visibility = View.VISIBLE
             // App kholte hi Cute Pink Bubble aa jaye!
             if (!AiraStateBus.state.value.isOrbVisible) {
-                val wakeIntent = Intent(this, ScreenWatchService::class.java).apply {
-                    action = ScreenWatchService.ACTION_SHOW_ORB_IDLE
+                try {
+                    val wakeIntent = Intent(this, ScreenWatchService::class.java).apply {
+                        action = ScreenWatchService.ACTION_SHOW_ORB_IDLE
+                    }
+                    ContextCompat.startForegroundService(this, wakeIntent)
+                } catch (_: Exception) {
+                    // Fallback: user can tap START manually
                 }
-                ContextCompat.startForegroundService(this, wakeIntent)
             }
         } else {
             llSetupGate.visibility = View.VISIBLE
@@ -275,8 +294,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isAiraKeyboardEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_INPUT_METHODS).orEmpty()
-        return enabled.contains(packageName)
+        return try {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.enabledInputMethodList.any { it.packageName == packageName }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun updateVibePills(activeKey: String) {
