@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/aira_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="AIRA"
+            android:textColor="@color/aira_text_primary"
+            android:textSize="32sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.14" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Live Chat Radar • Cute Orb • Live Typing Wingman"
+            android:textColor="@color/aira_text_secondary"
+            android:textSize="13sp" />
+
+        <!-- Master Radar Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/bg_glass_card"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Live Chat Radar"
+                        android:textColor="@color/aira_text_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvRadarStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="OFF • 0% background battery"
+                        android:textColor="@color/aira_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnToggleRadar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_pill_white"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"
+                    android:text="START"
+                    android:textColor="#060608"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnEnableKeyboard"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_chip"
+                android:text="Enable AIRA Live-Typing Keyboard"
+                android:textColor="@color/aira_text_primary"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnChatAppsOnly"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_chip"
+                android:text="Chat-Apps-Only Auto-Hide (WhatsApp / IG / Snap)"
+                android:textColor="@color/aira_text_primary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Persona / Andaaz Picker -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_glass_card"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="AIRA Andaaz (Reply Vibe)"
+                android:textColor="@color/aira_text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <RadioGroup
+                android:id="@+id/rgPersona"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbNonchalant"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Nonchalant (Cool, low-effort, high status)"
+                    android:textColor="@color/aira_text_primary" />
+
+                <RadioButton
+                    android:id="@+id/rbRizz"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Flirty Rizz (Playful Hinglish charm)"
+                    android:textColor="@color/aira_text_primary" />
+
+                <RadioButton
+                    android:id="@+id/rbSavage"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Savage Roaster (Dry-text rescue &amp; banter)"
+                    android:textColor="@color/aira_text_primary" />
+
+                <RadioButton
+                    android:id="@+id/rbSweet"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Sweet / Pookie (Warm &amp; friendly)"
+                    android:textColor="@color/aira_text_primary" />
+            </RadioGroup>
+
+            <EditText
+                android:id="@+id/etCustomStyle"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_chip"
+                android:hint="Optional custom andaaz (e.g. thoda busy act kar)"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:textColor="@color/aira_text_primary"
+                android:textColorHint="@color/aira_text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Worker URL Config -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_glass_card"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="AIRA AI Worker URL"
+                android:textColor="@color/aira_text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etWorkerUrl"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_chip"
+                android:hint="https://aira-radar-api.your-subdomain.workers.dev"
+                android:inputType="textUri"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:textColor="@color/aira_text_primary"
+                android:textColorHint="@color/aira_text_secondary"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnSaveSettings"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_pill_white"
+                android:text="Save Settings"
+                android:textColor="#060608"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Local Contact Memory Vault -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_glass_card"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Local Memory Vault"
+                    android:textColor="@color/aira_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnClearMemory"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:background="@drawable/bg_chip"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="Clear All"
+                    android:textColor="@color/aira_red"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvMemoryList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="No chats analyzed yet. Start Live Chat Radar and open WhatsApp or Instagram."
+                android:textColor="@color/aira_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>
