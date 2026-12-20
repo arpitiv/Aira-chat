@@ -336,7 +336,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshMemoryVault() {
-        val items = memoryStore.listAll()
+        val items = memoryStore.getAll()
         val deleted = AiraStateBus.state.value.deletedAlerts
         val sb = StringBuilder()
         if (deleted.isNotEmpty()) {

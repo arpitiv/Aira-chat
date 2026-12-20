@@ -15,7 +15,7 @@ object ChatOcrParser {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
 
-    private val timeRegex = Regex("\b(\d{1,2}):(\d{2})\s*(am|pm|AM|PM)?\b")
+    private val timeRegex = Regex("\\b(\\d{1,2}):(\\d{2})\\s*(am|pm|AM|PM)?\\b")
 
     private val noiseWords = setOf(
         "message", "type a message", "send", "today", "yesterday",
